@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: stockpulse
+  datasource:
+    url: jdbc:h2:mem:stockpulse;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    defer-datasource-initialization: true
+  h2:
+    console:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+commerce:
+  trigger:
+    velocity-spike: ${VELOCITY_SPIKE:20}
+  strategy:
+    default: ${STRATEGY_DEFAULT:RULE_BASED}
+
+llm:
+  api-key: ${LLM_API_KEY:}
+  timeout-seconds: ${LLM_TIMEOUT_SECONDS:10}
+
+frontend:
+  origin: ${FRONTEND_ORIGIN:http://localhost:5173}

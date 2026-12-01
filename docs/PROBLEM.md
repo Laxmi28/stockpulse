@@ -1,0 +1,13 @@
+ShopStream runs an online store with hundreds of SKUs across electronics, apparel, and home goods. Prices are set manually and reviewed weekly. Inventory levels update in real time as orders flow in — but pricing and replenishment decisions lag behind. When a product sells faster than expected, stock runs low while the price stays flat. When demand suddenly spikes on a trending item, the merchandising team hears about it from a Slack message, opens a spreadsheet, and debates a price change over email.
+
+When stock drops critically low, someone manually decides whether to raise the price to protect remaining inventory, run a clearance discount to move units, or trigger a reorder. When a viral product spikes, someone guesses at a price increase. It works — but it's slow, inconsistent, and fails silently when no one is watching the dashboard.
+
+That's the problem you're solving. When inventory crosses a threshold or demand velocity spikes, your system detects it automatically, uses AI to recommend a price adjustment and a reorder quantity, and puts both recommendations in front of merchandising for approval — without anyone having to ask for it.
+Scope for this sprint
+You're building a reactive commerce advisor — not a full storefront, cart, or payment system. Product catalog CRUD, competitor scraping, and automated purchase orders are sprint 2 and 3. Your job right now is to nail the inventory-signal → AI recommendation → human approval loop for both pricing and replenishment, and build the foundation that makes those extensions straightforward to add.
+What you're building
+A domain model — Product, InventorySnapshot, PricingSuggestion, ReorderSuggestion with explicit state machines and extension points for sprint 2 fields
+A commerce engine — pluggable strategy interface with rule-based and AI-powered implementations for pricing (and a lightweight rule-based reorder baseline), switchable at runtime without a restart
+An AI commerce advisor — LLM examines product context, stock level, demand velocity, and trigger situation; returns recommended price, reorder quantity, confidence scores, and plain-English reasoning merchandising can act on
+An agentic recommendation loop — when stock drops below threshold or demand spikes, the system queues pricing and reorder suggestions async for approval — no button click required
+A merchandising console — React or Angular UI showing pending suggestions with AI reasoning, accept/reject controls, and badges distinguishing auto-triggered vs manual requests
