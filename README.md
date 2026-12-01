@@ -41,7 +41,7 @@ commit API keys.
 
 ## Current status
 
-Slice 1 is complete: seeded products, inventory snapshots, product/order APIs,
-validation, error handling, and foundational state-machine tests are in place.
-Recommendation strategies and the approval loop are implemented in subsequent
-slices.
+Slices 1-5 are implemented: seeded products, inventory snapshots, product/order
+APIs, asynchronous recommendations, AI fallback, runtime strategy switching,
+human approval with stale-price protection, and the React merchandising console.
+See `TEST.md` for API and UI manual test scenarios.

@@ -32,6 +32,14 @@ public class ReorderSuggestion {
     /** Creates an automatically generated pending reorder suggestion. */
     public ReorderSuggestion(String productId, TriggerType triggerType, int currentStock,
                               int recommendedQty, BigDecimal confidence, String reasoning) {
+        this(productId, triggerType, currentStock, recommendedQty, confidence, reasoning,
+                StrategyUsed.RULE_BASED, false);
+    }
+
+    /** Creates a suggestion with the strategy and fallback metadata from the recommendation. */
+    public ReorderSuggestion(String productId, TriggerType triggerType, int currentStock,
+                              int recommendedQty, BigDecimal confidence, String reasoning,
+                              StrategyUsed strategyUsed, boolean fallbackUsed) {
         this.id = UUID.randomUUID();
         this.productId = productId;
         this.triggerType = triggerType;
@@ -40,8 +48,8 @@ public class ReorderSuggestion {
         this.recommendedQty = recommendedQty;
         this.confidence = confidence;
         this.reasoning = reasoning;
-        this.strategyUsed = StrategyUsed.RULE_BASED;
-        this.fallbackUsed = false;
+        this.strategyUsed = strategyUsed;
+        this.fallbackUsed = fallbackUsed;
         this.status = SuggestionStatus.PENDING;
         this.createdAt = Instant.now();
     }
@@ -58,4 +66,22 @@ public class ReorderSuggestion {
     public boolean isFallbackUsed() { return fallbackUsed; }
     public SuggestionStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+
+    /** Marks this suggestion as accepted. */
+    public void accept() {
+        requirePending();
+        status = SuggestionStatus.ACCEPTED;
+    }
+
+    /** Marks this suggestion as rejected. */
+    public void reject() {
+        requirePending();
+        status = SuggestionStatus.REJECTED;
+    }
+
+    private void requirePending() {
+        if (status != SuggestionStatus.PENDING) {
+            throw new IllegalStateException("Suggestion is already decided");
+        }
+    }
 }

@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import com.stockpulse.common.NotFoundException;
 
 /** Generates suggestions from committed inventory changes. */
 @Service
@@ -32,14 +33,14 @@ public class SuggestionGenerationService {
     private final PricingSuggestionRepository pricingRepository;
     private final ReorderSuggestionRepository reorderRepository;
     private final TriggerEvaluator triggerEvaluator;
-    private final RecommendationStrategy strategy;
+    private final com.stockpulse.engine.service.StrategyHolder strategy;
 
     /** Creates the event-driven suggestion generation service. */
     public SuggestionGenerationService(ProductRepository productRepository,
                                        PricingSuggestionRepository pricingRepository,
                                        ReorderSuggestionRepository reorderRepository,
                                        TriggerEvaluator triggerEvaluator,
-                                       RecommendationStrategy strategy) {
+                                       com.stockpulse.engine.service.StrategyHolder strategy) {
         this.productRepository = productRepository;
         this.pricingRepository = pricingRepository;
         this.reorderRepository = reorderRepository;
@@ -68,7 +69,7 @@ public class SuggestionGenerationService {
         if (!pricingRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
             pricingRepository.save(new PricingSuggestion(product.getId(), decision.get().triggerType(),
                     product.getCurrentPrice(), recommendation.recommendedPrice(), recommendation.priceConfidence(),
-                    recommendation.reasoning()));
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
             if (product.getStatus() == ProductStatus.ACTIVE) {
                 product.transitionTo(ProductStatus.PRICE_REVIEW_PENDING);
                 productRepository.save(product);
@@ -77,8 +78,16 @@ public class SuggestionGenerationService {
         if (!reorderRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
             reorderRepository.save(new ReorderSuggestion(product.getId(), decision.get().triggerType(),
                     product.getStockLevel(), recommendation.reorderQuantity(), recommendation.reorderConfidence(),
-                    recommendation.reasoning()));
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
         }
         log.info("Generated rule-based suggestions product={} trigger={}", product.getId(), decision.get().triggerType());
+    }
+
+    /** Generates suggestions immediately for a product requested by a user. */
+    @Transactional
+    public void generateForProduct(String productId) {
+        productRepository.findById(productId)
+                .ifPresentOrElse(this::generate,
+                        () -> { throw new NotFoundException("Product not found: " + productId); });
     }
 }

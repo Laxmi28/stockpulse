@@ -63,6 +63,14 @@ public class Product {
         status = next;
     }
 
+    /** Applies an approved price change while leaving inventory unchanged. */
+    public void applyPrice(BigDecimal price) {
+        if (price == null || price.signum() <= 0) {
+            throw new IllegalArgumentException("Price must be positive");
+        }
+        currentPrice = price;
+    }
+
     public String getId() { return id; }
     public String getSku() { return sku; }
     public String getName() { return name; }

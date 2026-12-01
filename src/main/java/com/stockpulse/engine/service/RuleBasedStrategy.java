@@ -4,6 +4,7 @@ import com.stockpulse.engine.model.Recommendation;
 import com.stockpulse.engine.model.TriggerDecision;
 import com.stockpulse.engine.model.TriggerType;
 import com.stockpulse.product.model.Product;
+import com.stockpulse.suggestion.model.StrategyUsed;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,8 @@ public class RuleBasedStrategy implements RecommendationStrategy {
         int reorderQuantity = reorderQuantity(product);
         String reasoning = "Rule-based recommendation for " + trigger.triggerType().name().toLowerCase().replace('_', ' ')
                 + ": protect stock based on current inventory and demand velocity.";
-        return new Recommendation(price, confidence, reorderQuantity, confidence, reasoning);
+        return new Recommendation(price, confidence, reorderQuantity, confidence, reasoning,
+                StrategyUsed.RULE_BASED, false);
     }
 
     private BigDecimal recommendedPrice(Product product, TriggerDecision trigger) {
