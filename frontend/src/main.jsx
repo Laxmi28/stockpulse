@@ -26,9 +26,16 @@ function App() {
   };
   useEffect(() => { load(); const timer = setInterval(load, 3000); return () => clearInterval(timer); }, []);
   const decide = async (kind, id, action) => {
-    const response = await fetch(`${API_URL}/suggestions/${kind}/${id}/${action}`, { method: 'POST' });
-    if (!response.ok) { const body = await response.json(); setError(body.message || 'Decision failed'); }
-    await load();
+    try {
+      const response = await fetch(`${API_URL}/suggestions/${kind}/${id}/${action}`, { method: 'POST' });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || 'Decision failed');
+      }
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
   };
   const requestSuggestion = async (id) => {
     const response = await fetch(`${API_URL}/products/${id}/suggestions`, { method: 'POST' });
@@ -54,7 +61,7 @@ function App() {
       <header><div><span className="eyebrow">MERCHANDISING CONSOLE</span><h1>StockPulse</h1><p>Review explainable inventory recommendations before they reach the catalog.</p></div><div className="actions"><select value={strategy} onChange={(event) => changeStrategy(event.target.value)}><option>RULE_BASED</option><option>AI</option></select><button onClick={load}>Refresh</button></div></header>
       {error && <div className="error">{error}</div>}
       <section className="metrics"><div><b>{products.length}</b><span>Products</span></div><div><b>{pricing.length}</b><span>Pricing reviews</span></div><div><b>{reorder.length}</b><span>Reorder reviews</span></div></section>
-      <section className="panel product-list"><div className="panel-heading"><h2>Products</h2><span>Order or request review</span></div>{products.map((product) => <div className="product-row" key={product.id}><span><strong>{product.name}</strong><small>{product.id} · stock {product.stockLevel} · velocity {product.demandVelocity}</small></span><div className="actions"><button onClick={() => simulateOrder(product.id)} disabled={product.stockLevel === 0}>Simulate order</button><button onClick={() => requestSuggestion(product.id)}>Request suggestion</button></div></div>)}</section>
+      <section className="panel product-list"><div className="panel-heading"><h2>Products</h2><span>Order or request review</span></div>{products.map((product) => <div className="product-row" key={product.id}><span><strong>{product.name}</strong><small>{product.id} · stock {product.stockLevel} · velocity {product.demandVelocity}</small><small className="product-price">Current price: <b>${Number(product.currentPrice).toFixed(2)}</b></small></span><div className="actions"><button onClick={() => simulateOrder(product.id)} disabled={product.stockLevel === 0}>Simulate order</button><button onClick={() => requestSuggestion(product.id)}>Request suggestion</button></div></div>)}</section>
       <section className="columns"><Review title="Pricing recommendations" items={pricing} name={productName} kind="pricing" decide={decide} price /><Review title="Reorder recommendations" items={reorder} name={productName} kind="reorder" decide={decide} /></section>
     </main>
   );
