@@ -54,6 +54,17 @@ public class Product {
         }
     }
 
+    /** Receives an approved replenishment quantity into available inventory. */
+    public void receiveReorder(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Reorder quantity must be positive");
+        }
+        stockLevel += quantity;
+        if (status == ProductStatus.OUT_OF_STOCK) {
+            status = ProductStatus.ACTIVE;
+        }
+    }
+
     /** Transitions the product through the allowed approval lifecycle states. */
     public void transitionTo(ProductStatus next) {
         if (status == next) {

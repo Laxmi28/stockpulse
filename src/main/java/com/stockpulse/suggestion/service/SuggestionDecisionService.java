@@ -69,13 +69,15 @@ public class SuggestionDecisionService {
         return pricingRepository.save(suggestion);
     }
 
-    /** Accepts a pending reorder recommendation for audit purposes. */
+    /** Accepts a pending reorder recommendation and receives its quantity into inventory. */
     @Transactional
     public ReorderSuggestion acceptReorder(UUID id) {
         ReorderSuggestion suggestion = pendingReorder(id);
         Product product = product(suggestion.getProductId());
+        product.receiveReorder(suggestion.getRecommendedQty());
         suggestion.accept();
         ReorderSuggestion saved = reorderRepository.save(suggestion);
+        productRepository.save(product);
         snapshotRepository.save(new InventorySnapshot(product.getId(), product.getStockLevel(),
                 product.getDemandVelocity(), product.getCurrentPrice(), SnapshotCause.REORDER_APPROVAL));
         return saved;
