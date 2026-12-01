@@ -2,6 +2,7 @@ package com.stockpulse.product.service;
 
 import com.stockpulse.common.ConflictException;
 import com.stockpulse.common.NotFoundException;
+import com.stockpulse.inventory.event.InventoryChangedEvent;
 import com.stockpulse.inventory.model.InventorySnapshot;
 import com.stockpulse.inventory.model.SnapshotCause;
 import com.stockpulse.inventory.repository.InventorySnapshotRepository;
@@ -12,15 +13,19 @@ import com.stockpulse.product.repository.ProductRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 public class ProductService {
     private final ProductRepository productRepository;
     private final InventorySnapshotRepository snapshotRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public ProductService(ProductRepository productRepository, InventorySnapshotRepository snapshotRepository) {
+    public ProductService(ProductRepository productRepository, InventorySnapshotRepository snapshotRepository,
+                          ApplicationEventPublisher eventPublisher) {
         this.productRepository = productRepository;
         this.snapshotRepository = snapshotRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -52,6 +57,9 @@ public class ProductService {
         productRepository.save(product);
         snapshotRepository.save(new InventorySnapshot(product.getId(), product.getStockLevel(),
                 product.getDemandVelocity(), product.getCurrentPrice(), SnapshotCause.ORDER));
+        eventPublisher.publishEvent(new InventoryChangedEvent(product.getId(), product.getName(), product.getCategory(),
+                product.getCurrentPrice(), product.getStockLevel(), product.getReorderThreshold(),
+                product.getDemandVelocity()));
         return ProductResponse.from(product);
     }
 

@@ -2,7 +2,6 @@ package com.stockpulse.product.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.stockpulse.common.ConflictException;
@@ -16,17 +15,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
     @Mock ProductRepository products;
     @Mock InventorySnapshotRepository snapshots;
+    @Mock ApplicationEventPublisher events;
 
     @Test
     void orderReducesStockAndIncreasesVelocity() {
         Product product = new Product("id", "sku", "name", "cat", BigDecimal.ONE, 10, 3, 2);
         when(products.findById("id")).thenReturn(Optional.of(product));
-        ProductResponse response = new ProductService(products, snapshots).order("id", 4);
+        ProductResponse response = new ProductService(products, snapshots, events).order("id", 4);
         assertEquals(6, response.stockLevel());
         assertEquals(6, response.demandVelocity());
     }
@@ -35,6 +36,6 @@ class ProductServiceTest {
     void rejectsOrderLargerThanStock() {
         Product product = new Product("id", "sku", "name", "cat", BigDecimal.ONE, 2, 3, 1);
         when(products.findById("id")).thenReturn(Optional.of(product));
-        assertThrows(ConflictException.class, () -> new ProductService(products, snapshots).order("id", 3));
+        assertThrows(ConflictException.class, () -> new ProductService(products, snapshots, events).order("id", 3));
     }
 }

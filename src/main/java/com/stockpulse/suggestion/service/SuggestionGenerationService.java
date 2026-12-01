@@ -1,0 +1,80 @@
+package com.stockpulse.suggestion.service;
+
+import com.stockpulse.engine.model.Recommendation;
+import com.stockpulse.engine.model.TriggerDecision;
+import com.stockpulse.engine.service.RecommendationStrategy;
+import com.stockpulse.engine.service.TriggerEvaluator;
+import com.stockpulse.inventory.event.InventoryChangedEvent;
+import com.stockpulse.product.model.Product;
+import com.stockpulse.product.model.ProductStatus;
+import com.stockpulse.product.repository.ProductRepository;
+import com.stockpulse.suggestion.model.PricingSuggestion;
+import com.stockpulse.suggestion.model.ReorderSuggestion;
+import com.stockpulse.suggestion.model.SuggestionStatus;
+import com.stockpulse.suggestion.repository.PricingSuggestionRepository;
+import com.stockpulse.suggestion.repository.ReorderSuggestionRepository;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+@Service
+public class SuggestionGenerationService {
+    private static final Logger log = LoggerFactory.getLogger(SuggestionGenerationService.class);
+
+    private final ProductRepository productRepository;
+    private final PricingSuggestionRepository pricingRepository;
+    private final ReorderSuggestionRepository reorderRepository;
+    private final TriggerEvaluator triggerEvaluator;
+    private final RecommendationStrategy strategy;
+
+    public SuggestionGenerationService(ProductRepository productRepository,
+                                       PricingSuggestionRepository pricingRepository,
+                                       ReorderSuggestionRepository reorderRepository,
+                                       TriggerEvaluator triggerEvaluator,
+                                       RecommendationStrategy strategy) {
+        this.productRepository = productRepository;
+        this.pricingRepository = pricingRepository;
+        this.reorderRepository = reorderRepository;
+        this.triggerEvaluator = triggerEvaluator;
+        this.strategy = strategy;
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onInventoryChanged(InventoryChangedEvent event) {
+        productRepository.findById(event.productId()).ifPresent(product -> generate(product));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void generate(Product product) {
+        Optional<TriggerDecision> decision = triggerEvaluator.evaluate(product.getStockLevel(),
+                product.getReorderThreshold(), product.getDemandVelocity());
+        log.info("Trigger decision product={} lowStock={} velocity={} decision={}", product.getId(),
+                product.getStockLevel() < product.getReorderThreshold(), product.getDemandVelocity(), decision);
+        if (decision.isEmpty()) return;
+
+        Recommendation recommendation = strategy.recommend(product, decision.get());
+        if (!pricingRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
+            pricingRepository.save(new PricingSuggestion(product.getId(), decision.get().triggerType(),
+                    product.getCurrentPrice(), recommendation.recommendedPrice(), recommendation.priceConfidence(),
+                    recommendation.reasoning()));
+            if (product.getStatus() == ProductStatus.ACTIVE) {
+                product.transitionTo(ProductStatus.PRICE_REVIEW_PENDING);
+                productRepository.save(product);
+            }
+        }
+        if (!reorderRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
+            reorderRepository.save(new ReorderSuggestion(product.getId(), decision.get().triggerType(),
+                    product.getStockLevel(), recommendation.reorderQuantity(), recommendation.reorderConfidence(),
+                    recommendation.reasoning()));
+        }
+        log.info("Generated rule-based suggestions product={} trigger={}", product.getId(), decision.get().triggerType());
+    }
+}
