@@ -15,12 +15,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 
+/** Handles product queries and committed order changes. */
 @Service
 public class ProductService {
     private final ProductRepository productRepository;
     private final InventorySnapshotRepository snapshotRepository;
     private final ApplicationEventPublisher eventPublisher;
 
+    /** Creates the product service and its persistence/event dependencies. */
     public ProductService(ProductRepository productRepository, InventorySnapshotRepository snapshotRepository,
                           ApplicationEventPublisher eventPublisher) {
         this.productRepository = productRepository;
@@ -28,22 +30,26 @@ public class ProductService {
         this.eventPublisher = eventPublisher;
     }
 
+    /** Returns all products as API response objects. */
     @Transactional(readOnly = true)
     public List<ProductResponse> findAll() {
         return productRepository.findAll().stream().map(ProductResponse::from).toList();
     }
 
+    /** Returns one product or throws when it does not exist. */
     @Transactional(readOnly = true)
     public ProductResponse findById(String id) {
         return ProductResponse.from(findProduct(id));
     }
 
+    /** Returns inventory history for an existing product. */
     @Transactional(readOnly = true)
     public List<InventorySnapshot> snapshotsFor(String id) {
         findProduct(id);
         return snapshotRepository.findByProductIdOrderByCapturedAtDesc(id);
     }
 
+    /** Applies an order, stores a snapshot, and publishes the inventory event. */
     @Transactional
     public ProductResponse order(String id, int quantity) {
         Product product = findProduct(id);

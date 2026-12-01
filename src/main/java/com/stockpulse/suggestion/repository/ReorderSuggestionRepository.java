@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Persistence operations for reorder suggestions, including pending-item deduplication. */
 public interface ReorderSuggestionRepository extends JpaRepository<ReorderSuggestion, UUID> {
     boolean existsByProductIdAndStatus(String productId, SuggestionStatus status);
     List<ReorderSuggestion> findByStatusOrderByCreatedAtDesc(SuggestionStatus status);

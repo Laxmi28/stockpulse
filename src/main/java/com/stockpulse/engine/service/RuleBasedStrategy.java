@@ -8,8 +8,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import org.springframework.stereotype.Component;
 
+/** Generates deterministic recommendations without an external AI provider. */
 @Component
 public class RuleBasedStrategy implements RecommendationStrategy {
+    /** Applies the configured baseline pricing and reorder rules. */
     @Override
     public Recommendation recommend(Product product, TriggerDecision trigger) {
         BigDecimal price = recommendedPrice(product, trigger);

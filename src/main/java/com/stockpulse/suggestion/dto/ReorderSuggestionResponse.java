@@ -9,10 +9,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Public API representation of a reorder suggestion. */
 public record ReorderSuggestionResponse(UUID id, String productId, TriggerType triggerType,
         SuggestionOrigin origin, int currentStock, int recommendedQty, BigDecimal confidence,
         String reasoning, StrategyUsed strategyUsed, boolean fallbackUsed, SuggestionStatus status,
         Instant createdAt) {
+    /** Converts the persistence entity into an API response. */
     public static ReorderSuggestionResponse from(ReorderSuggestion s) {
         return new ReorderSuggestionResponse(s.getId(), s.getProductId(), s.getTriggerType(), s.getOrigin(),
                 s.getCurrentStock(), s.getRecommendedQty(), s.getConfidence(), s.getReasoning(),

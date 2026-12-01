@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+/** Persisted pricing recommendation awaiting a business decision. */
 public class PricingSuggestion {
     @Id
     private UUID id;
@@ -25,8 +26,10 @@ public class PricingSuggestion {
     @Enumerated(EnumType.STRING) private SuggestionStatus status;
     private Instant createdAt;
 
+    /** Constructor required by JPA. */
     protected PricingSuggestion() { }
 
+    /** Creates an automatically generated pending pricing suggestion. */
     public PricingSuggestion(String productId, TriggerType triggerType, BigDecimal currentPrice,
                               BigDecimal recommendedPrice, BigDecimal confidence, String reasoning) {
         this.id = UUID.randomUUID();

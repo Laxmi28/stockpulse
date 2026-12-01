@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+/** Generates suggestions from committed inventory changes. */
 @Service
 public class SuggestionGenerationService {
     private static final Logger log = LoggerFactory.getLogger(SuggestionGenerationService.class);
@@ -33,6 +34,7 @@ public class SuggestionGenerationService {
     private final TriggerEvaluator triggerEvaluator;
     private final RecommendationStrategy strategy;
 
+    /** Creates the event-driven suggestion generation service. */
     public SuggestionGenerationService(ProductRepository productRepository,
                                        PricingSuggestionRepository pricingRepository,
                                        ReorderSuggestionRepository reorderRepository,
@@ -45,6 +47,7 @@ public class SuggestionGenerationService {
         this.strategy = strategy;
     }
 
+    /** Handles an inventory event asynchronously after its source transaction commits. */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -52,6 +55,7 @@ public class SuggestionGenerationService {
         productRepository.findById(event.productId()).ifPresent(product -> generate(product));
     }
 
+    /** Evaluates triggers and persists deduplicated pricing and reorder suggestions. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void generate(Product product) {
         Optional<TriggerDecision> decision = triggerEvaluator.evaluate(product.getStockLevel(),
