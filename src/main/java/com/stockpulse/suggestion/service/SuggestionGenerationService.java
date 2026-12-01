@@ -1,21 +1,7 @@
 package com.stockpulse.suggestion.service;
 
-import com.stockpulse.engine.model.Recommendation;
-import com.stockpulse.engine.model.TriggerDecision;
-import com.stockpulse.engine.service.TriggerEvaluator;
-import com.stockpulse.common.ConflictException;
-import com.stockpulse.common.NotFoundException;
-import com.stockpulse.inventory.event.InventoryChangedEvent;
-import com.stockpulse.product.model.Product;
-import com.stockpulse.product.model.ProductStatus;
-import com.stockpulse.product.repository.ProductRepository;
-import com.stockpulse.suggestion.model.PricingSuggestion;
-import com.stockpulse.suggestion.model.ReorderSuggestion;
-import com.stockpulse.suggestion.model.SuggestionStatus;
-import com.stockpulse.suggestion.model.SuggestionOrigin;
-import com.stockpulse.suggestion.repository.PricingSuggestionRepository;
-import com.stockpulse.suggestion.repository.ReorderSuggestionRepository;
 import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -24,6 +10,22 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+
+import com.stockpulse.common.ConflictException;
+import com.stockpulse.common.NotFoundException;
+import com.stockpulse.engine.model.Recommendation;
+import com.stockpulse.engine.model.TriggerDecision;
+import com.stockpulse.engine.service.TriggerEvaluator;
+import com.stockpulse.inventory.event.InventoryChangedEvent;
+import com.stockpulse.product.model.Product;
+import com.stockpulse.product.model.ProductStatus;
+import com.stockpulse.product.repository.ProductRepository;
+import com.stockpulse.suggestion.model.PricingSuggestion;
+import com.stockpulse.suggestion.model.ReorderSuggestion;
+import com.stockpulse.suggestion.model.SuggestionOrigin;
+import com.stockpulse.suggestion.model.SuggestionStatus;
+import com.stockpulse.suggestion.repository.PricingSuggestionRepository;
+import com.stockpulse.suggestion.repository.ReorderSuggestionRepository;
 
 /** Generates suggestions from committed inventory changes. */
 @Service
@@ -67,19 +69,19 @@ public class SuggestionGenerationService {
         if (decision.isEmpty()) return;
 
         Recommendation recommendation = strategy.recommend(product, decision.get());
-        if (!pricingRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
+        if (!pricingRepository.existsByProductIdAndTriggerTypeAndStatus(product.getId(), decision.get().triggerType(), SuggestionStatus.PENDING)) {
             pricingRepository.save(new PricingSuggestion(product.getId(), decision.get().triggerType(),
                     product.getCurrentPrice(), recommendation.recommendedPrice(), recommendation.priceConfidence(),
-                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed(), recommendation.fallbackReason()));
             if (product.getStatus() == ProductStatus.ACTIVE) {
                 product.transitionTo(ProductStatus.PRICE_REVIEW_PENDING);
                 productRepository.save(product);
             }
         }
-        if (!reorderRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
+        if (!reorderRepository.existsByProductIdAndTriggerTypeAndStatus(product.getId(), decision.get().triggerType(), SuggestionStatus.PENDING)) {
             reorderRepository.save(new ReorderSuggestion(product.getId(), decision.get().triggerType(),
                     product.getStockLevel(), recommendation.reorderQuantity(), recommendation.reorderConfidence(),
-                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed(), recommendation.fallbackReason()));
         }
         log.info("Generated rule-based suggestions product={} trigger={}", product.getId(), decision.get().triggerType());
     }
@@ -89,8 +91,10 @@ public class SuggestionGenerationService {
     public void generateForProduct(String productId) {
         productRepository.findById(productId)
                 .ifPresentOrElse(product -> {
-                            if (pricingRepository.existsByProductIdAndStatus(productId, SuggestionStatus.PENDING)
-                                    || reorderRepository.existsByProductIdAndStatus(productId, SuggestionStatus.PENDING)) {
+                            if (pricingRepository.existsByProductIdAndTriggerTypeAndStatus(productId,
+                                    com.stockpulse.engine.model.TriggerType.MANUAL, SuggestionStatus.PENDING)
+                                    || reorderRepository.existsByProductIdAndTriggerTypeAndStatus(productId,
+                                    com.stockpulse.engine.model.TriggerType.MANUAL, SuggestionStatus.PENDING)) {
                                 throw new ConflictException("A pending suggestion already exists for product: " + productId);
                             }
                             generate(product, new TriggerDecision(
@@ -100,20 +104,24 @@ public class SuggestionGenerationService {
     }
 
     private void generate(Product product, TriggerDecision decision, SuggestionOrigin origin) {
-        if (!pricingRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
-            Recommendation recommendation = strategy.recommend(product, decision);
+        boolean pricingPending = pricingRepository.existsByProductIdAndTriggerTypeAndStatus(product.getId(), decision.triggerType(), SuggestionStatus.PENDING);
+        boolean reorderPending = reorderRepository.existsByProductIdAndTriggerTypeAndStatus(product.getId(), decision.triggerType(), SuggestionStatus.PENDING);
+        if (pricingPending && reorderPending) return;
+
+        Recommendation recommendation = strategy.recommend(product, decision);
+        if (!pricingPending) {
             pricingRepository.save(new PricingSuggestion(product.getId(), decision.triggerType(), origin,
                     product.getCurrentPrice(), recommendation.recommendedPrice(), recommendation.priceConfidence(),
-                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed(), recommendation.fallbackReason()));
             if (product.getStatus() == ProductStatus.ACTIVE) {
                 product.transitionTo(ProductStatus.PRICE_REVIEW_PENDING);
                 productRepository.save(product);
             }
-            if (!reorderRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
-                reorderRepository.save(new ReorderSuggestion(product.getId(), decision.triggerType(), origin,
-                        product.getStockLevel(), recommendation.reorderQuantity(), recommendation.reorderConfidence(),
-                        recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
-            }
+        }
+        if (!reorderPending) {
+            reorderRepository.save(new ReorderSuggestion(product.getId(), decision.triggerType(), origin,
+                    product.getStockLevel(), recommendation.reorderQuantity(), recommendation.reorderConfidence(),
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed(), recommendation.fallbackReason()));
         }
     }
 }

@@ -13,11 +13,12 @@ import java.util.UUID;
 public record PricingSuggestionResponse(UUID id, String productId, TriggerType triggerType,
         SuggestionOrigin origin, BigDecimal currentPrice, BigDecimal recommendedPrice,
         BigDecimal confidence, String reasoning, StrategyUsed strategyUsed, boolean fallbackUsed,
+        String fallbackReason,
         SuggestionStatus status, Instant createdAt) {
     /** Converts the persistence entity into an API response. */
     public static PricingSuggestionResponse from(PricingSuggestion s) {
         return new PricingSuggestionResponse(s.getId(), s.getProductId(), s.getTriggerType(), s.getOrigin(),
                 s.getCurrentPrice(), s.getRecommendedPrice(), s.getConfidence(), s.getReasoning(),
-                s.getStrategyUsed(), s.isFallbackUsed(), s.getStatus(), s.getCreatedAt());
+                s.getStrategyUsed(), s.isFallbackUsed(), s.getFallbackReason(), s.getStatus(), s.getCreatedAt());
     }
 }

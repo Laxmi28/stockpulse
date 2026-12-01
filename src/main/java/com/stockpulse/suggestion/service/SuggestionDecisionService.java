@@ -73,8 +73,12 @@ public class SuggestionDecisionService {
     @Transactional
     public ReorderSuggestion acceptReorder(UUID id) {
         ReorderSuggestion suggestion = pendingReorder(id);
+        Product product = product(suggestion.getProductId());
         suggestion.accept();
-        return reorderRepository.save(suggestion);
+        ReorderSuggestion saved = reorderRepository.save(suggestion);
+        snapshotRepository.save(new InventorySnapshot(product.getId(), product.getStockLevel(),
+                product.getDemandVelocity(), product.getCurrentPrice(), SnapshotCause.REORDER_APPROVAL));
+        return saved;
     }
 
     /** Rejects a pending reorder recommendation. */

@@ -28,5 +28,6 @@ class AiStrategyTest {
                 .recommend(product, new TriggerDecision(TriggerType.LOW_STOCK, true, false));
         assertTrue(result.fallbackUsed());
         assertTrue(result.reasoning().startsWith("AI unavailable;"));
+        assertTrue(result.fallbackReason().contains("offline"));
     }
 }

@@ -35,15 +35,21 @@ public class AiStrategy implements RecommendationStrategy {
         } catch (RuntimeException failure) {
             Recommendation rule = fallback.recommend(product, trigger);
             return new Recommendation(rule.recommendedPrice(), rule.priceConfidence(), rule.reorderQuantity(),
-                    rule.reorderConfidence(), "AI unavailable; " + rule.reasoning(), StrategyUsed.RULE_BASED, true);
+                    rule.reorderConfidence(), "AI unavailable; " + rule.reasoning(), StrategyUsed.RULE_BASED, true,
+                    failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
         }
     }
 
     private String prompt(Product product, TriggerDecision trigger) {
+        String triggerInstruction = switch (trigger.triggerType()) {
+            case LOW_STOCK -> "Prioritize replenishment and protect availability; change price only modestly. ";
+            case DEMAND_SPIKE -> "Prioritize preventing a stockout during the demand spike; recommend enough stock for the next selling period. ";
+            case MANUAL -> "Explain the recommendation using the current inventory facts without assuming an automatic trigger. ";
+        };
         return "Return JSON only with fields recommendedPrice, priceConfidence, reorderQuantity, "
                 + "reorderConfidence, reasoning. Reasoning must be plain English and <=80 words. "
                 + "Price must stay within +/-30% of current price; quantity must be 0..10x threshold. "
-                + "Raise price to protect stock, discount only to clear slow movers. "
+                + triggerInstruction + "Raise price to protect stock, discount only to clear slow movers. "
                 + "Product=" + product.getName() + ", category=" + product.getCategory()
                 + ", currentPrice=" + product.getCurrentPrice() + ", stock=" + product.getStockLevel()
                 + ", threshold=" + product.getReorderThreshold() + ", velocity=" + product.getDemandVelocity()

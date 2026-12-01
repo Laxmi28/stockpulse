@@ -36,8 +36,10 @@ function App() {
     await load();
   };
   const simulateOrder = async (id) => {
+    const quantity = Number(window.prompt('Order quantity', '1'));
+    if (!Number.isInteger(quantity) || quantity < 1) return;
     const response = await fetch(`${API_URL}/products/${id}/orders`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: 1 }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity }),
     });
     if (!response.ok) { const body = await response.json(); setError(body.message || 'Order failed'); }
     await load();
@@ -59,7 +61,7 @@ function App() {
 }
 
 function Review({ title, items, name, kind, decide, price }) {
-  return <section className="panel"><div className="panel-heading"><h2>{title}</h2><span>{items.length} pending</span></div>{items.length === 0 ? <p className="empty">No pending recommendations.</p> : items.map((item) => <article className="card" key={item.id}><div className="card-top"><div><strong>{name(item.productId)}</strong><small>{item.triggerType} · {item.origin}</small></div><span className="confidence">{Math.round(item.confidence * 100)}% confidence</span></div><div className="recommendation">{price ? <><span>${item.currentPrice} → <b>${item.recommendedPrice}</b></span></> : <span>{item.currentStock} in stock → <b>order {item.recommendedQty}</b></span>}</div><p>{item.reasoning}</p><small>Strategy: {item.strategyUsed}{item.fallbackUsed ? ' · AI fallback' : ''}</small><div className="actions"><button className="accept" onClick={() => decide(kind, item.id, 'accept')}>Accept</button><button className="reject" onClick={() => decide(kind, item.id, 'reject')}>Reject</button></div></article>)}</section>;
+  return <section className="panel"><div className="panel-heading"><h2>{title}</h2><span>{items.length} pending</span></div>{items.length === 0 ? <p className="empty">No pending recommendations.</p> : items.map((item) => <article className="card" key={item.id}><div className="card-top"><div><strong>{name(item.productId)}</strong><small><span className="badge">{item.triggerType}</span> · {item.origin}</small></div><span className="confidence">{Math.round(item.confidence * 100)}% confidence</span></div><div className="recommendation">{price ? <><span>${item.currentPrice} → <b>${item.recommendedPrice}</b></span></> : <span>{item.currentStock} in stock → <b>order {item.recommendedQty}</b></span>}</div><p>{item.reasoning}</p><small>Strategy: {item.strategyUsed}{item.fallbackUsed ? ` · AI fallback: ${item.fallbackReason || 'unspecified'}` : ''}</small><div className="actions"><button className="accept" onClick={() => decide(kind, item.id, 'accept')}>Accept</button><button className="reject" onClick={() => decide(kind, item.id, 'reject')}>Reject</button></div></article>)}</section>;
 }
 
 createRoot(document.getElementById('root')).render(

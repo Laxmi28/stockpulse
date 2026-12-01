@@ -23,6 +23,7 @@ public class PricingSuggestion {
     private String reasoning;
     @Enumerated(EnumType.STRING) private StrategyUsed strategyUsed;
     private boolean fallbackUsed;
+    private String fallbackReason;
     @Enumerated(EnumType.STRING) private SuggestionStatus status;
     private Instant createdAt;
 
@@ -40,6 +41,14 @@ public class PricingSuggestion {
     public PricingSuggestion(String productId, TriggerType triggerType, BigDecimal currentPrice,
                               BigDecimal recommendedPrice, BigDecimal confidence, String reasoning,
                               StrategyUsed strategyUsed, boolean fallbackUsed) {
+        this(productId, triggerType, currentPrice, recommendedPrice, confidence, reasoning,
+                strategyUsed, fallbackUsed, null);
+    }
+
+    /** Creates a suggestion including the reason an AI response was replaced. */
+    public PricingSuggestion(String productId, TriggerType triggerType, BigDecimal currentPrice,
+                              BigDecimal recommendedPrice, BigDecimal confidence, String reasoning,
+                              StrategyUsed strategyUsed, boolean fallbackUsed, String fallbackReason) {
         this.id = UUID.randomUUID();
         this.productId = productId;
         this.triggerType = triggerType;
@@ -50,6 +59,7 @@ public class PricingSuggestion {
         this.reasoning = reasoning;
         this.strategyUsed = strategyUsed;
         this.fallbackUsed = fallbackUsed;
+        this.fallbackReason = fallbackReason;
         this.status = SuggestionStatus.PENDING;
         this.createdAt = Instant.now();
     }
@@ -59,6 +69,16 @@ public class PricingSuggestion {
                              BigDecimal currentPrice, BigDecimal recommendedPrice, BigDecimal confidence,
                              String reasoning, StrategyUsed strategyUsed, boolean fallbackUsed) {
         this(productId, triggerType, currentPrice, recommendedPrice, confidence, reasoning, strategyUsed, fallbackUsed);
+        this.origin = origin;
+    }
+
+    /** Creates a suggestion with explicit origin and fallback failure metadata. */
+    public PricingSuggestion(String productId, TriggerType triggerType, SuggestionOrigin origin,
+                             BigDecimal currentPrice, BigDecimal recommendedPrice, BigDecimal confidence,
+                             String reasoning, StrategyUsed strategyUsed, boolean fallbackUsed,
+                             String fallbackReason) {
+        this(productId, triggerType, currentPrice, recommendedPrice, confidence, reasoning,
+                strategyUsed, fallbackUsed, fallbackReason);
         this.origin = origin;
     }
 
@@ -82,6 +102,8 @@ public class PricingSuggestion {
     public StrategyUsed getStrategyUsed() { return strategyUsed; }
     /** Returns whether AI generation fell back to rules. */
     public boolean isFallbackUsed() { return fallbackUsed; }
+    /** Returns the fallback failure reason, when applicable. */
+    public String getFallbackReason() { return fallbackReason; }
     /** Returns the approval lifecycle status. */
     public SuggestionStatus getStatus() { return status; }
     /** Returns the creation timestamp. */

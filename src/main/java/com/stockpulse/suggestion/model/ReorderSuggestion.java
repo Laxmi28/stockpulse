@@ -23,6 +23,7 @@ public class ReorderSuggestion {
     private String reasoning;
     @Enumerated(EnumType.STRING) private StrategyUsed strategyUsed;
     private boolean fallbackUsed;
+    private String fallbackReason;
     @Enumerated(EnumType.STRING) private SuggestionStatus status;
     private Instant createdAt;
 
@@ -40,6 +41,14 @@ public class ReorderSuggestion {
     public ReorderSuggestion(String productId, TriggerType triggerType, int currentStock,
                               int recommendedQty, BigDecimal confidence, String reasoning,
                               StrategyUsed strategyUsed, boolean fallbackUsed) {
+        this(productId, triggerType, currentStock, recommendedQty, confidence, reasoning,
+                strategyUsed, fallbackUsed, null);
+    }
+
+    /** Creates a suggestion including the reason an AI response was replaced. */
+    public ReorderSuggestion(String productId, TriggerType triggerType, int currentStock,
+                              int recommendedQty, BigDecimal confidence, String reasoning,
+                              StrategyUsed strategyUsed, boolean fallbackUsed, String fallbackReason) {
         this.id = UUID.randomUUID();
         this.productId = productId;
         this.triggerType = triggerType;
@@ -50,6 +59,7 @@ public class ReorderSuggestion {
         this.reasoning = reasoning;
         this.strategyUsed = strategyUsed;
         this.fallbackUsed = fallbackUsed;
+        this.fallbackReason = fallbackReason;
         this.status = SuggestionStatus.PENDING;
         this.createdAt = Instant.now();
     }
@@ -59,6 +69,15 @@ public class ReorderSuggestion {
                              int currentStock, int recommendedQty, BigDecimal confidence, String reasoning,
                              StrategyUsed strategyUsed, boolean fallbackUsed) {
         this(productId, triggerType, currentStock, recommendedQty, confidence, reasoning, strategyUsed, fallbackUsed);
+        this.origin = origin;
+    }
+
+    /** Creates a suggestion with explicit origin and fallback failure metadata. */
+    public ReorderSuggestion(String productId, TriggerType triggerType, SuggestionOrigin origin,
+                             int currentStock, int recommendedQty, BigDecimal confidence, String reasoning,
+                             StrategyUsed strategyUsed, boolean fallbackUsed, String fallbackReason) {
+        this(productId, triggerType, currentStock, recommendedQty, confidence, reasoning,
+                strategyUsed, fallbackUsed, fallbackReason);
         this.origin = origin;
     }
 
@@ -82,6 +101,8 @@ public class ReorderSuggestion {
     public StrategyUsed getStrategyUsed() { return strategyUsed; }
     /** Returns whether AI generation fell back to rules. */
     public boolean isFallbackUsed() { return fallbackUsed; }
+    /** Returns the fallback failure reason, when applicable. */
+    public String getFallbackReason() { return fallbackReason; }
     /** Returns the approval lifecycle status. */
     public SuggestionStatus getStatus() { return status; }
     /** Returns the creation timestamp. */

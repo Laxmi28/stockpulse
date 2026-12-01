@@ -5,5 +5,6 @@ public enum SnapshotCause {
     SEED,
     ORDER,
     PRICE_CHANGE,
+    REORDER_APPROVAL,
     DECAY
 }

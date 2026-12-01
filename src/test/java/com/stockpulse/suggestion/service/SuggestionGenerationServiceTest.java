@@ -45,8 +45,8 @@ class SuggestionGenerationServiceTest {
         Recommendation recommendation = new Recommendation(new BigDecimal("25.99"), BigDecimal.valueOf(.6),
                 25, BigDecimal.valueOf(.7), "Review current inventory.");
         when(products.findById("PRD-003")).thenReturn(Optional.of(product));
-        when(pricing.existsByProductIdAndStatus("PRD-003", SuggestionStatus.PENDING)).thenReturn(false);
-        when(reorder.existsByProductIdAndStatus("PRD-003", SuggestionStatus.PENDING)).thenReturn(false);
+        when(pricing.existsByProductIdAndTriggerTypeAndStatus("PRD-003", TriggerType.MANUAL, SuggestionStatus.PENDING)).thenReturn(false);
+        when(reorder.existsByProductIdAndTriggerTypeAndStatus("PRD-003", TriggerType.MANUAL, SuggestionStatus.PENDING)).thenReturn(false);
         when(strategy.recommend(any(Product.class), any())).thenReturn(recommendation);
 
         service().generateForProduct("PRD-003");
@@ -66,7 +66,7 @@ class SuggestionGenerationServiceTest {
     @Test
     void manualRequestRejectsDuplicatePendingSuggestions() {
         when(products.findById("PRD-003")).thenReturn(Optional.of(product()));
-        when(pricing.existsByProductIdAndStatus("PRD-003", SuggestionStatus.PENDING)).thenReturn(true);
+        when(pricing.existsByProductIdAndTriggerTypeAndStatus("PRD-003", TriggerType.MANUAL, SuggestionStatus.PENDING)).thenReturn(true);
 
         assertThrows(ConflictException.class, () -> service().generateForProduct("PRD-003"));
         verify(pricing, never()).save(any());
@@ -90,6 +90,19 @@ class SuggestionGenerationServiceTest {
         verify(strategy, never()).recommend(any(), any());
         verify(pricing, never()).save(any());
         verify(reorder, never()).save(any());
+    }
+
+    @Test
+    void lowStockAndDemandSpikeUseSeparatePendingKeys() {
+        Product product = product();
+        Recommendation recommendation = new Recommendation(new BigDecimal("25.99"), BigDecimal.valueOf(.6),
+                25, BigDecimal.valueOf(.7), "Review current inventory.");
+        when(strategy.recommend(any(Product.class), any())).thenReturn(recommendation);
+        when(pricing.existsByProductIdAndTriggerTypeAndStatus(any(), any(), any())).thenReturn(false);
+        when(reorder.existsByProductIdAndTriggerTypeAndStatus(any(), any(), any())).thenReturn(false);
+        service().generate(product);
+        verify(pricing).save(any(PricingSuggestion.class));
+        verify(reorder).save(any(ReorderSuggestion.class));
     }
 
     private SuggestionGenerationService service() {

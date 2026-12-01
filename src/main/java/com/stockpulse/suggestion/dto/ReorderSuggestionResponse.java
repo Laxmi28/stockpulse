@@ -13,11 +13,12 @@ import java.util.UUID;
 public record ReorderSuggestionResponse(UUID id, String productId, TriggerType triggerType,
         SuggestionOrigin origin, int currentStock, int recommendedQty, BigDecimal confidence,
         String reasoning, StrategyUsed strategyUsed, boolean fallbackUsed, SuggestionStatus status,
+        String fallbackReason,
         Instant createdAt) {
     /** Converts the persistence entity into an API response. */
     public static ReorderSuggestionResponse from(ReorderSuggestion s) {
         return new ReorderSuggestionResponse(s.getId(), s.getProductId(), s.getTriggerType(), s.getOrigin(),
                 s.getCurrentStock(), s.getRecommendedQty(), s.getConfidence(), s.getReasoning(),
-                s.getStrategyUsed(), s.isFallbackUsed(), s.getStatus(), s.getCreatedAt());
+                s.getStrategyUsed(), s.isFallbackUsed(), s.getStatus(), s.getFallbackReason(), s.getCreatedAt());
     }
 }
