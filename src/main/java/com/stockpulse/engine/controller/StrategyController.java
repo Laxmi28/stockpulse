@@ -9,10 +9,12 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.CrossOrigin;
 
 /** Exposes runtime strategy inspection and switching endpoints. */
 @RestController
 @RequestMapping("/settings/strategy")
+@CrossOrigin(origins = "${frontend.origin:http://localhost:5173}")
 public class StrategyController {
     private final StrategyHolder holder;
 
