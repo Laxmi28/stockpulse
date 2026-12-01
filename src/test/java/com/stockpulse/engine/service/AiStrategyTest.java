@@ -10,6 +10,7 @@ import com.stockpulse.engine.model.TriggerDecision;
 import com.stockpulse.engine.model.TriggerType;
 import com.stockpulse.product.model.Product;
 import java.math.BigDecimal;
+import java.util.concurrent.Executor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -29,5 +30,18 @@ class AiStrategyTest {
         assertTrue(result.fallbackUsed());
         assertTrue(result.reasoning().startsWith("AI unavailable;"));
         assertTrue(result.fallbackReason().contains("offline"));
+    }
+
+    @Test
+    void executesGatewayOnProvidedExecutor() {
+        when(gateway.complete(org.mockito.ArgumentMatchers.anyString())).thenAnswer(invocation ->
+                "{\"recommendedPrice\":20,\"priceConfidence\":0.5,\"reorderQuantity\":5,"
+                        + "\"reorderConfidence\":0.5,\"reasoning\":\"Provider response.\"}");
+        Product product = new Product("id", "sku", "item", "cat", new BigDecimal("20.00"), 5, 10, 3);
+        Executor executor = Runnable::run;
+        var result = new AiStrategy(gateway, new RecommendationResponseParser(new ObjectMapper()),
+                new RuleBasedStrategy(), executor, 1, 5)
+                .recommend(product, new TriggerDecision(TriggerType.LOW_STOCK, true, false));
+        assertTrue(!result.fallbackUsed());
     }
 }

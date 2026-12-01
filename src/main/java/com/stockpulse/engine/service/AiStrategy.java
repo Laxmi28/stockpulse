@@ -7,6 +7,16 @@ import com.stockpulse.engine.model.TriggerDecision;
 import com.stockpulse.product.model.Product;
 import com.stockpulse.suggestion.model.StrategyUsed;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /** Uses the configured LLM and falls back to deterministic rules on any AI failure. */
@@ -15,12 +25,27 @@ public class AiStrategy implements RecommendationStrategy {
     private final LLMGateway gateway;
     private final RecommendationResponseParser parser;
     private final RuleBasedStrategy fallback;
+    private final Executor llmExecutor;
+    private final Semaphore concurrencyLimit;
+    private final Duration executionTimeout;
 
     /** Creates the AI strategy with its gateway, validator, and fallback strategy. */
     public AiStrategy(LLMGateway gateway, RecommendationResponseParser parser, RuleBasedStrategy fallback) {
+        this(gateway, parser, fallback, Runnable::run, 100, 15);
+    }
+
+    /** Creates the AI strategy with an isolated executor and bounded provider concurrency. */
+    @Autowired
+    public AiStrategy(LLMGateway gateway, RecommendationResponseParser parser, RuleBasedStrategy fallback,
+                      @Qualifier("llmExecutor") Executor llmExecutor,
+                      @Value("${llm.max-concurrent:32}") int maxConcurrent,
+                      @Value("${llm.execution-timeout-seconds:15}") long timeoutSeconds) {
         this.gateway = gateway;
         this.parser = parser;
         this.fallback = fallback;
+        this.llmExecutor = llmExecutor;
+        this.concurrencyLimit = new Semaphore(Math.max(1, maxConcurrent));
+        this.executionTimeout = Duration.ofSeconds(Math.max(1, timeoutSeconds));
     }
 
     /**
@@ -29,7 +54,8 @@ public class AiStrategy implements RecommendationStrategy {
     @Override
     public Recommendation recommend(Product product, TriggerDecision trigger) {
         try {
-            Recommendation parsed = parser.parse(gateway.complete(prompt(product, trigger)),
+            String response = callLlm(prompt(product, trigger));
+            Recommendation parsed = parser.parse(response,
                     product.getCurrentPrice(), product.getReorderThreshold());
             return parsed;
         } catch (RuntimeException failure) {
@@ -37,6 +63,30 @@ public class AiStrategy implements RecommendationStrategy {
             return new Recommendation(rule.recommendedPrice(), rule.priceConfidence(), rule.reorderQuantity(),
                     rule.reorderConfidence(), "AI unavailable; " + rule.reasoning(), StrategyUsed.RULE_BASED, true,
                     failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
+        }
+    }
+
+    private String callLlm(String prompt) {
+        boolean acquired = false;
+        Future<String> request = null;
+        try {
+            acquired = concurrencyLimit.tryAcquire(executionTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            if (!acquired) {
+                throw new IllegalStateException("LLM concurrency limit reached");
+            }
+            request = java.util.concurrent.CompletableFuture.supplyAsync(() -> gateway.complete(prompt), llmExecutor);
+            return request.get(executionTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("LLM request interrupted", ex);
+        } catch (ExecutionException ex) {
+            Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+            throw cause instanceof RuntimeException runtime ? runtime : new IllegalStateException(cause);
+        } catch (TimeoutException ex) {
+            if (request != null) request.cancel(true);
+            throw new IllegalStateException("LLM request timed out", ex);
+        } finally {
+            if (acquired) concurrencyLimit.release();
         }
     }
 
