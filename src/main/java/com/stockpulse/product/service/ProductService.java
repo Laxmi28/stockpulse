@@ -1,0 +1,62 @@
+package com.stockpulse.product.service;
+
+import com.stockpulse.common.ConflictException;
+import com.stockpulse.common.NotFoundException;
+import com.stockpulse.inventory.model.InventorySnapshot;
+import com.stockpulse.inventory.model.SnapshotCause;
+import com.stockpulse.inventory.repository.InventorySnapshotRepository;
+import com.stockpulse.product.dto.ProductResponse;
+import com.stockpulse.product.model.Product;
+import com.stockpulse.product.model.ProductStatus;
+import com.stockpulse.product.repository.ProductRepository;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ProductService {
+    private final ProductRepository productRepository;
+    private final InventorySnapshotRepository snapshotRepository;
+
+    public ProductService(ProductRepository productRepository, InventorySnapshotRepository snapshotRepository) {
+        this.productRepository = productRepository;
+        this.snapshotRepository = snapshotRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> findAll() {
+        return productRepository.findAll().stream().map(ProductResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse findById(String id) {
+        return ProductResponse.from(findProduct(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<InventorySnapshot> snapshotsFor(String id) {
+        findProduct(id);
+        return snapshotRepository.findByProductIdOrderByCapturedAtDesc(id);
+    }
+
+    @Transactional
+    public ProductResponse order(String id, int quantity) {
+        Product product = findProduct(id);
+        if (product.getStatus() == ProductStatus.OUT_OF_STOCK) {
+            throw new ConflictException("Product is out of stock");
+        }
+        if (quantity <= 0 || quantity > product.getStockLevel()) {
+            throw new ConflictException("Order quantity must be positive and no greater than stock");
+        }
+        product.applyOrder(quantity);
+        productRepository.save(product);
+        snapshotRepository.save(new InventorySnapshot(product.getId(), product.getStockLevel(),
+                product.getDemandVelocity(), product.getCurrentPrice(), SnapshotCause.ORDER));
+        return ProductResponse.from(product);
+    }
+
+    private Product findProduct(String id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Product not found: " + id));
+    }
+}

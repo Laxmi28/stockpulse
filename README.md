@@ -7,6 +7,8 @@ for human approval.
 ## Repository layout
 
 - `src/main/java/com/stockpulse` — Spring Boot backend
+- `product` and `inventory` feature packages use `controller`, `service`,
+  `repository`, `model`, and `dto` layers
 - `src/main/resources` — backend configuration
 - `frontend` — React/Vite merchandising console
 - `docs` — problem statement, specification, and architecture notes
@@ -39,5 +41,7 @@ commit API keys.
 
 ## Current status
 
-This is the base scaffold. Domain entities, API endpoints, recommendation
-strategies, and the approval loop are implemented in subsequent slices.
+Slice 1 is complete: seeded products, inventory snapshots, product/order APIs,
+validation, error handling, and foundational state-machine tests are in place.
+Recommendation strategies and the approval loop are implemented in subsequent
+slices.
