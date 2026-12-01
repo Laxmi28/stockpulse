@@ -15,6 +15,11 @@ public class RuleBasedStrategy implements RecommendationStrategy {
     /** Applies the configured baseline pricing and reorder rules. */
     @Override
     public Recommendation recommend(Product product, TriggerDecision trigger) {
+        if (trigger.triggerType() == TriggerType.MANUAL) {
+            return new Recommendation(product.getCurrentPrice().setScale(2), BigDecimal.valueOf(0.3),
+                    reorderQuantity(product), BigDecimal.valueOf(0.3),
+                    "Manual review requested: preserve the current price and review replenishment against current stock.");
+        }
         BigDecimal price = recommendedPrice(product, trigger);
         BigDecimal confidence = priceConfidence(product, trigger);
         int reorderQuantity = reorderQuantity(product);

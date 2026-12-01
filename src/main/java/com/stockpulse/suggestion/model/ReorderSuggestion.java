@@ -54,17 +54,37 @@ public class ReorderSuggestion {
         this.createdAt = Instant.now();
     }
 
+    /** Creates a suggestion with an explicit automatic or manual origin. */
+    public ReorderSuggestion(String productId, TriggerType triggerType, SuggestionOrigin origin,
+                             int currentStock, int recommendedQty, BigDecimal confidence, String reasoning,
+                             StrategyUsed strategyUsed, boolean fallbackUsed) {
+        this(productId, triggerType, currentStock, recommendedQty, confidence, reasoning, strategyUsed, fallbackUsed);
+        this.origin = origin;
+    }
+
+    /** Returns this suggestion's identifier. */
     public UUID getId() { return id; }
+    /** Returns the suggested product identifier. */
     public String getProductId() { return productId; }
+    /** Returns the initiating trigger. */
     public TriggerType getTriggerType() { return triggerType; }
+    /** Returns whether the suggestion was automatic or manual. */
     public SuggestionOrigin getOrigin() { return origin; }
+    /** Returns stock captured when the suggestion was generated. */
     public int getCurrentStock() { return currentStock; }
+    /** Returns the proposed reorder quantity. */
     public int getRecommendedQty() { return recommendedQty; }
+    /** Returns model confidence in the reorder recommendation. */
     public BigDecimal getConfidence() { return confidence; }
+    /** Returns plain-English recommendation reasoning. */
     public String getReasoning() { return reasoning; }
+    /** Returns the strategy that produced the suggestion. */
     public StrategyUsed getStrategyUsed() { return strategyUsed; }
+    /** Returns whether AI generation fell back to rules. */
     public boolean isFallbackUsed() { return fallbackUsed; }
+    /** Returns the approval lifecycle status. */
     public SuggestionStatus getStatus() { return status; }
+    /** Returns the creation timestamp. */
     public Instant getCreatedAt() { return createdAt; }
 
     /** Marks this suggestion as accepted. */

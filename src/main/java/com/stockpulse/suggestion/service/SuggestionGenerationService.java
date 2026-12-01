@@ -2,8 +2,9 @@ package com.stockpulse.suggestion.service;
 
 import com.stockpulse.engine.model.Recommendation;
 import com.stockpulse.engine.model.TriggerDecision;
-import com.stockpulse.engine.service.RecommendationStrategy;
 import com.stockpulse.engine.service.TriggerEvaluator;
+import com.stockpulse.common.ConflictException;
+import com.stockpulse.common.NotFoundException;
 import com.stockpulse.inventory.event.InventoryChangedEvent;
 import com.stockpulse.product.model.Product;
 import com.stockpulse.product.model.ProductStatus;
@@ -11,6 +12,7 @@ import com.stockpulse.product.repository.ProductRepository;
 import com.stockpulse.suggestion.model.PricingSuggestion;
 import com.stockpulse.suggestion.model.ReorderSuggestion;
 import com.stockpulse.suggestion.model.SuggestionStatus;
+import com.stockpulse.suggestion.model.SuggestionOrigin;
 import com.stockpulse.suggestion.repository.PricingSuggestionRepository;
 import com.stockpulse.suggestion.repository.ReorderSuggestionRepository;
 import java.util.Optional;
@@ -22,7 +24,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import com.stockpulse.common.NotFoundException;
 
 /** Generates suggestions from committed inventory changes. */
 @Service
@@ -87,7 +88,32 @@ public class SuggestionGenerationService {
     @Transactional
     public void generateForProduct(String productId) {
         productRepository.findById(productId)
-                .ifPresentOrElse(this::generate,
+                .ifPresentOrElse(product -> {
+                            if (pricingRepository.existsByProductIdAndStatus(productId, SuggestionStatus.PENDING)
+                                    || reorderRepository.existsByProductIdAndStatus(productId, SuggestionStatus.PENDING)) {
+                                throw new ConflictException("A pending suggestion already exists for product: " + productId);
+                            }
+                            generate(product, new TriggerDecision(
+                                    com.stockpulse.engine.model.TriggerType.MANUAL, false, false), SuggestionOrigin.MANUAL);
+                        },
                         () -> { throw new NotFoundException("Product not found: " + productId); });
+    }
+
+    private void generate(Product product, TriggerDecision decision, SuggestionOrigin origin) {
+        if (!pricingRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
+            Recommendation recommendation = strategy.recommend(product, decision);
+            pricingRepository.save(new PricingSuggestion(product.getId(), decision.triggerType(), origin,
+                    product.getCurrentPrice(), recommendation.recommendedPrice(), recommendation.priceConfidence(),
+                    recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
+            if (product.getStatus() == ProductStatus.ACTIVE) {
+                product.transitionTo(ProductStatus.PRICE_REVIEW_PENDING);
+                productRepository.save(product);
+            }
+            if (!reorderRepository.existsByProductIdAndStatus(product.getId(), SuggestionStatus.PENDING)) {
+                reorderRepository.save(new ReorderSuggestion(product.getId(), decision.triggerType(), origin,
+                        product.getStockLevel(), recommendation.reorderQuantity(), recommendation.reorderConfidence(),
+                        recommendation.reasoning(), recommendation.strategyUsed(), recommendation.fallbackUsed()));
+            }
+        }
     }
 }

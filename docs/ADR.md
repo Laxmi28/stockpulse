@@ -53,3 +53,10 @@ Durable events (outbox), DB-backed settings, windowed velocity, suggestion super
 
 ## How AI was used in this build
 Spec first, then slice-by-slice prompts with a repo-level CLAUDE.md for context. I reviewed every diff, ran tests after each slice, and rewrote parts I did not understand. (Edit this to reflect what actually happened.)
+
+## Final implementation notes
+The completed demo includes automatic order-driven recommendations, the manual
+request endpoint, runtime strategy selection, safe AI fallback, pending-only
+approval, stale-price protection, and the React polling console. Manual requests
+use `MANUAL` for trigger and origin and follow the same pending deduplication rule
+as automatic requests. The complete plain-English walkthrough is in `DEMO.md`.

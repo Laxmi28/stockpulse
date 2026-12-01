@@ -9,7 +9,7 @@
 - Reorder accept/reject records the business decision (`ACCEPTED` or `REJECTED`). It does not create a purchase order.
 - Decisions are pending-only, so duplicate decisions return `409`.
 - Accepting a price writes an inventory snapshot with cause `PRICE_CHANGE`.
-- `POST /suggestions/products/{productId}/generate` provides a manual re-evaluation endpoint and returns `202`.
+12. `POST /products/{productId}/suggestions` provides a manual recommendation endpoint and returns `202`; a duplicate pending request returns `409`.
 
 ### Slice 5: merchandising console
 - React/Vite now polls products and pending pricing/reorder suggestions every three seconds.
@@ -32,7 +32,7 @@ No LLM key is required: the default rule-based strategy is deterministic.
 4. Generate another suggestion (or use a pending one), then change inventory/order state before accepting. Accepting a suggestion whose captured price differs must return `409` with a stale-price message.
 5. Reject a pending pricing suggestion. Verify `REJECTED`, unchanged product price, and product status `ACTIVE`.
 6. Accept and reject reorder ids using `/suggestions/reorder/{id}/accept` and `/reject`. Verify their status via `GET /suggestions/reorder?status=ACCEPTED` or `REJECTED`.
-7. Call `POST /suggestions/products/{id}/generate` twice. It returns `202`; pending deduplication means it does not create duplicate pending records.
+7. Call `POST /products/{id}/suggestions` once. It returns `202`; calling it again while either recommendation is pending returns `409`.
 8. Repeat accept/reject on an already decided id. Verify `409`.
 
 PowerShell examples:
@@ -40,7 +40,7 @@ PowerShell examples:
 ```powershell
 $products = Invoke-RestMethod http://localhost:8080/products
 $id = $products[0].id
-Invoke-RestMethod "http://localhost:8080/suggestions/products/$id/generate" -Method Post
+Invoke-RestMethod "http://localhost:8080/products/$id/suggestions" -Method Post
 Invoke-RestMethod http://localhost:8080/suggestions/pricing
 ```
 

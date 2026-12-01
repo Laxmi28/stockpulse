@@ -36,12 +36,13 @@ npm run dev
 
 The console runs on `http://localhost:5173`.
 
-Copy `.env.example` to `.env` when configuring the LLM integration. Never
-commit API keys.
+Copy `frontend/.env.example` to `frontend/.env` to configure the console backend
+origin. Configure the backend LLM values with environment variables such as
+`LLM_API_KEY`; never commit API keys.
 
 ## Current status
 
-Slices 1-5 are implemented: seeded products, inventory snapshots, product/order
+Slices 1-6 are implemented: seeded products, inventory snapshots, product/order
 APIs, asynchronous recommendations, AI fallback, runtime strategy switching,
 human approval with stale-price protection, and the React merchandising console.
-See `TEST.md` for API and UI manual test scenarios.
+See `DEMO.md` for the plain-English walkthrough and `TEST.md` for the shorter test checklist.

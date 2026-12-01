@@ -11,9 +11,11 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Loads the small demo catalog and its initial inventory snapshots. */
 @Configuration
 public class SeedData {
     @Bean
+    /** Creates the startup runner that inserts demo data when the database is empty. */
     CommandLineRunner seed(ProductRepository products, InventorySnapshotRepository snapshots) {
         return args -> {
             if (products.count() > 0) return;

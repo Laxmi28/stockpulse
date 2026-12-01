@@ -20,7 +20,7 @@ Core loop to nail:
 - [ ] AI advisor via LLMGateway: JSON output, validation, fallback
 - [ ] Accept/reject endpoints with state machine + stale-price guard
 - [ ] React console: pending suggestions, reasoning, AUTO/MANUAL badges, accept/reject
-- [ ] Tests on logic, README, ADR.md, DEMO.md
+- [x] Tests on logic, README, ADR.md, DEMO.md
 
 **Should have (only after Must is demo-ready)**
 - [ ] Velocity decay scheduler
@@ -147,4 +147,4 @@ Postgres, UI polish. Never cut: state machines, fallback, ADR.
 - [ ] No suggestion is applied without accept; illegal transitions return 409
 - [ ] Switching strategy takes effect without restart
 - [ ] LLM failure never breaks the flow
-- [ ] Tests pass; no secrets in repo; README, ADR.md, DEMO.md complete
+- [x] Tests pass; no secrets in repo; README, ADR.md, DEMO.md complete

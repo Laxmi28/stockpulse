@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 
+/** Catalog product whose price and inventory are managed by StockPulse. */
 @Entity
 public class Product {
     @Id
@@ -23,9 +24,11 @@ public class Product {
     @Version
     private long version;
 
+    /** Constructor required by JPA. */
     protected Product() {
     }
 
+    /** Creates an active product, or an out-of-stock product when stock is zero. */
     public Product(String id, String sku, String name, String category, BigDecimal currentPrice,
                    int stockLevel, int reorderThreshold, int demandVelocity) {
         this.id = id;
@@ -39,6 +42,7 @@ public class Product {
         this.status = stockLevel == 0 ? ProductStatus.OUT_OF_STOCK : ProductStatus.ACTIVE;
     }
 
+    /** Applies an order and increases demand velocity. */
     public void applyOrder(int quantity) {
         if (quantity <= 0 || quantity > stockLevel) {
             throw new IllegalArgumentException("Order quantity must be positive and no greater than stock");
@@ -50,6 +54,7 @@ public class Product {
         }
     }
 
+    /** Transitions the product through the allowed approval lifecycle states. */
     public void transitionTo(ProductStatus next) {
         if (status == next) {
             return;
@@ -71,14 +76,24 @@ public class Product {
         currentPrice = price;
     }
 
+    /** Returns the product identifier. */
     public String getId() { return id; }
+    /** Returns the stock-keeping unit. */
     public String getSku() { return sku; }
+    /** Returns the display name. */
     public String getName() { return name; }
+    /** Returns the catalog category. */
     public String getCategory() { return category; }
+    /** Returns the currently captured price. */
     public BigDecimal getCurrentPrice() { return currentPrice; }
+    /** Returns available stock. */
     public int getStockLevel() { return stockLevel; }
+    /** Returns the low-stock threshold. */
     public int getReorderThreshold() { return reorderThreshold; }
+    /** Returns accumulated demand velocity. */
     public int getDemandVelocity() { return demandVelocity; }
+    /** Returns the current product workflow status. */
     public ProductStatus getStatus() { return status; }
+    /** Returns the JPA optimistic-lock version. */
     public long getVersion() { return version; }
 }
